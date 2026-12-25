@@ -2,7 +2,7 @@
 
 Plan daily goals, track focus time and keep a manual trading journal in one calendar. Dayflow tracks goal completion separately from profit and loss, so you can see how consistently you followed your plan on both winning and losing days.
 
-[Run locally](#run-locally) · [Using the planner](#using-the-planner) · [Deploy with Supabase](#publishing-with-supabase) · [Cloudflare](#cloudflare-workers) · [Vercel](#vercel)
+**[Live app](https://dayflow.spongebobon.tech)** · [Run locally](#run-locally) · [Using the planner](#using-the-planner) · [Deploy with Supabase](#publishing-with-supabase) · [Cloudflare](#cloudflare-workers) · [Vercel](#vercel)
 
 ![Dayflow dashboard with daily goals, focus time, trading results and a month of progress rings](docs/images/dashboard.webp)
 
