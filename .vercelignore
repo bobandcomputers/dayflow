@@ -5,6 +5,7 @@ data/
 .wrangler/
 out/
 supabase/.temp/
+supabase/generated/
 node_modules/
 *.sqlite*
 *.tsbuildinfo

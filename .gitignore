@@ -4,6 +4,7 @@ out/
 .wrangler/
 .dev.vars*
 supabase/.temp/
+supabase/generated/
 next-env.d.ts
 *.tsbuildinfo
 data/

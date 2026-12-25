@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:emails": "node --experimental-strip-types supabase/emails.ts",
     "build:cloudflare": "DAYFLOW_STATIC_EXPORT=1 next build",
     "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
     "start": "next start",

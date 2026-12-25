@@ -85,6 +85,16 @@ npm run deploy:cloudflare
 
 The deploy script runs `npm run build:cloudflare` and uploads the static `out/` directory with the headers in [public/_headers](public/_headers). The browser connects directly to Supabase. The local SQLite API and database stay off Cloudflare. To use your own domain, attach it to the Worker under **Settings → Domains & Routes**, then use that origin in the Supabase URL settings above.
 
+### Dayflow account emails
+
+[Preview the three account emails](docs/images/account-emails.webp)
+
+Supabase sends the signup welcome, password reset, and email change confirmations through your configured mail provider. For [Resend SMTP](https://resend.com/docs/send-with-supabase-smtp), verify your sending domain and set the sender, `smtp.resend.com`, port `465`, and username `resend` in **Authentication → Email → SMTP Settings**. Enter a sending-only Resend API key as the SMTP password in Supabase. Keep the key out of the app. Disable click tracking to preserve one-time links.
+
+To customize the messages, edit [supabase/emails.ts](supabase/emails.ts) and run `npm run build:emails -- https://YOUR-DOMAIN`. Use the HTTPS origin that serves `/email/mark.png` and `/email/orbit.png`. Omitting the origin uses Supabase’s `{{ .SiteURL }}` placeholder.
+
+In **Authentication → Email → Templates**, paste each printed subject and the matching HTML from `supabase/generated/` into the source editor. Use `confirmation.html` for **Confirm sign up**, `recovery.html` for **Reset password**, and `email_change.html` for **Change email address**. Save each template. Supabase supplies `{{ .ConfirmationURL }}` when sending. Publishing the website updates the artwork; publish changes to the email text separately in Supabase.
+
 ### Vercel
 
 Import the source as a Next.js project with Node.js 24. Set the two public Supabase variables in the project settings and deploy using the default Next.js build. The function filesystem does not preserve local SQLite writes.
