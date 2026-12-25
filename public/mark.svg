@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none">
+  <defs>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#cbff9d"/><stop offset="1" stop-color="#51dfa7"/></linearGradient>
+    <path id="petal" d="M22 21C16 21 4 17 4 10A6 6 0 0 1 10 4C17 4 21 16 22 21Z"/>
+  </defs>
+  <g fill="url(#mint)" transform="rotate(12 22 22)">
+    <use href="#petal"/><use href="#petal" transform="rotate(90 22 22)"/><use href="#petal" transform="rotate(180 22 22)"/><use href="#petal" transform="rotate(270 22 22)"/>
+  </g>
+</svg>
