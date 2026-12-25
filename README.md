@@ -2,7 +2,7 @@
 
 Plan daily goals, track focus time and keep a manual trading journal in one calendar. Dayflow tracks goal completion separately from profit and loss, so you can see how consistently you followed your plan on both winning and losing days.
 
-[Run locally](#run-locally) · [Using the planner](#using-the-planner) · [Deploy with Supabase and Vercel](#publishing-with-supabase-and-vercel)
+[Run locally](#run-locally) · [Using the planner](#using-the-planner) · [Deploy with Supabase](#publishing-with-supabase) · [Cloudflare](#cloudflare-workers) · [Vercel](#vercel)
 
 ![Dayflow dashboard with daily goals, focus time, trading results and a month of progress rings](docs/images/dashboard.webp)
 
@@ -66,26 +66,44 @@ The database lives in `data/dayflow.sqlite`, or in the directory set by `DAYFLOW
 - **Trades:** enter signed net P&L in your account currency, including any fees. Entry, exit, size, strategy, emotion and notes are optional. Period totals use the net P&L you enter. The chart shows cumulative P&L; use the pointer or arrow keys to inspect values. Win rate is the share of all recorded trades with positive net P&L. No broker or real-money trading integration is involved.
 - **Profile & settings:** edit your display name, time zone, display currency and theme. Currency changes do not convert historical amounts.
 
-## Publishing with Supabase and Vercel
+## Publishing with Supabase
 
 Choose the storage mode before recording important data. Supabase and local SQLite have separate accounts and databases. Switching modes does not transfer previous records.
 
-1. Create a Supabase project and run [supabase.sql](supabase.sql) in its SQL Editor. The table uses row-level security with an ownership policy for authenticated users.
-2. Enable email and password authentication. Configure Supabase's Site URL and allowed redirect URLs for the deployed origin and the password reset path `https://YOUR-DOMAIN/?recover=1`. Configure email delivery for confirmation and recovery messages.
-3. Import the source into Vercel as a Next.js project. Use Node.js 24. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` before building. Use the project's publishable key or legacy anon key. **Never use a service role key in the browser.** To run this configuration locally, put these values in `.env.local` and restart the server.
-4. Deploy. Check signup, email confirmation, password reset and sign-in from two browsers on the HTTPS origin. Verify a second account opens an empty planner. Vercel requires Supabase because its function filesystem does not preserve local SQLite writes.
+1. Run [supabase.sql](supabase.sql) in your Supabase project's SQL Editor. This creates `public.planners` and uses row-level security to limit each signed-in user to their own row. Signed-out visitors use the browser demo.
+2. Enable email and password authentication. Under **Authentication → URL Configuration**, allow `https://YOUR-DOMAIN` and `https://YOUR-DOMAIN/?recover=1`. For a dedicated project, set the Site URL to `https://YOUR-DOMAIN`. Configure [SMTP](https://supabase.com/docs/guides/auth/auth-smtp) before inviting users outside your Supabase team.
+3. Set `NEXT_PUBLIC_SUPABASE_URL` to the HTTPS project URL and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to the `sb_publishable_…` key from Supabase. Both values are embedded in the browser bundle at build time. **Never supply a secret or service role key.** For local builds use `.env.local`, following [.env.example](.env.example). Rebuild after changing either value.
+
+### Cloudflare Workers
+
+Use Node.js 24 and run `npm ci` first. Check the Worker name in [wrangler.jsonc](wrangler.jsonc) before deploying to your account.
+
+```sh
+npx wrangler login
+npm run deploy:cloudflare
+```
+
+The deploy script runs `npm run build:cloudflare` and uploads the static `out/` directory with the headers in [public/_headers](public/_headers). The browser connects directly to Supabase. The local SQLite API and database stay off Cloudflare. To use your own domain, attach it to the Worker under **Settings → Domains & Routes**, then use that origin in the Supabase URL settings above.
+
+### Vercel
+
+Import the source as a Next.js project with Node.js 24. Set the two public Supabase variables in the project settings and deploy using the default Next.js build. The function filesystem does not preserve local SQLite writes.
+
+### Verify the deployment
+
+Create an account on the HTTPS site, follow the email confirmation link, and add a goal. Sign in from another browser and check that the goal appears there. Verify that a second account starts empty and that the password reset email opens the new password form on your domain.
 
 Signed-in changes save automatically. The planner refreshes when the tab becomes visible and every 15 seconds while active. Concurrent edits use a revision check. If another device saved first, the app loads that version and prompts you to reapply the pending change. The local API accepts planners up to 5 MB per account. Each account is stored as one planner document, intended for personal-scale use.
 
 ## Checks
 
-Run tests in the default SQLite configuration. The browser suite starts a production server on port 3188 and uses a separate `data/test` directory. It uses installed Google Chrome on Linux when available. Otherwise install Playwright Chromium with `npx playwright install chromium`.
+Run tests in the default SQLite configuration. If you have Supabase configured in `.env.local`, the empty variables below override it for the local build and browser tests. The browser suite starts a production server on port 3188 and uses a separate `data/test` directory. It uses installed Google Chrome on Linux when available. Otherwise install Playwright Chromium with `npx playwright install chromium`.
 
 ```sh
 npm run typecheck
 npm test
-npm run build
-npm run test:e2e
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= npm run build
+NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= npm run test:e2e
 ```
 
 The browser suite covers local sign-up, account separation, synchronization, recovery, repeating goals, timer persistence, notes, preferences and mobile trade entry.

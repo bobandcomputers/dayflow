@@ -1,6 +1,10 @@
 data/
 .env*
 .next/
+.dev.vars*
+.wrangler/
+out/
+supabase/.temp/
 node_modules/
 *.sqlite*
 *.tsbuildinfo
