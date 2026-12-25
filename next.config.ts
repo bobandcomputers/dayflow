@@ -12,8 +12,8 @@ if (cloudflare) {
 const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
-  // Hosted accounts use Supabase directly. Keep the Node-only route.ts out of the static export.
-  ...(cloudflare ? { output: 'export', pageExtensions: ['tsx'] } : {
+  // Export JSX pages only: skip the Node-only route.ts and keep Next's webpack loader in array mode.
+  ...(cloudflare ? { output: 'export', pageExtensions: ['tsx', 'jsx'] } : {
     async headers() {
       return [{
         source: '/:path*',
