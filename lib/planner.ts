@@ -114,6 +114,32 @@ export function isScheduled(goal: Goal, day: string) {
 export function dailyGoals(data: Planner, day: string) {
   return data.goals.filter(g => isScheduled(g, day)).sort((a, b) => (a.time || '24').localeCompare(b.time || '24'));
 }
+
+const tehranClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Tehran', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+export function currentGoal(goals: Goal[], now = new Date()) {
+  const parts = Object.fromEntries(tehranClock.formatToParts(now).map(part => [part.type, part.value]));
+  const today = `${parts.year}-${parts.month}-${parts.day}`;
+  const yesterday = addDays(today, -1);
+  const seconds = Number(parts.hour) * 3600 + Number(parts.minute) * 60 + Number(parts.second);
+  let current: { goal: Goal; date: string; elapsed: number } | null = null;
+  for (const goal of goals) {
+    if (!goal.time || goal.date > today || (goal.repeat === 'Once' && goal.date < yesterday)) continue;
+    const [hour, minute, second = 0] = goal.time.split(':').map(Number);
+    const start = hour * 3600 + minute * 60 + second;
+    // Goals last at most 24 hours. An overnight occurrence belongs to its start date.
+    const date = start > seconds ? yesterday : today;
+    const elapsed = seconds - start + (date === yesterday ? 86400 : 0);
+    if (elapsed >= goal.minutes * 60 || goal.done.includes(date) || !isScheduled(goal, date)) continue;
+    // For overlapping goals, prefer the most recent start, keeping list order on ties.
+    if (!current || elapsed < current.elapsed) current = { goal, date, elapsed };
+  }
+  return current;
+}
+
 export function progress(goals: Goal[], day: string) {
   const done = goals.filter(g => g.done.includes(day)).length;
   return { done, total: goals.length, percent: goals.length ? Math.round(100 * done / goals.length) : 0 };

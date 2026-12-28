@@ -21,6 +21,10 @@
 [data-theme=light] body { background: radial-gradient(ellipse at 25% 5%,#ddffd7,transparent 70%),linear-gradient(135deg,#c3eddd,#eff7ec) fixed; }
 [data-theme=light] header { background: #ffffff3d; }
 [data-theme=light] nav a:not(.active),[data-theme=light] .play { color: var(--muted); }
+[data-theme=light] .goal.current-goal { background: #edf9ef; box-shadow: inset 0 0 0 1px #72c59c; }
+[data-theme=light] .current-goal .goal-main small { color: var(--muted); }
+[data-theme=light] .goal-progress::before { background: linear-gradient(110deg, #48dc8d20, #52e58b47); box-shadow: inset -1px 0 #1bb36540; }
+[data-theme=light] .goal-progress::after { background: linear-gradient(90deg, #14915e, #2adb73); }
 [data-theme=light] .tag { color: #245a40; background: #c4f0da; }
 [data-theme=light] .tag.trading,[data-theme=light] .direction.short { color: #805912; background: #fff1d9; }
 [data-theme=light] .tag.work { background: #daedfd; color: #2c5a81; }
@@ -119,7 +123,7 @@
   .month-grid .small-ring { width: 34px; height: 34px; }
   .day-details h2 { font-size: 18px; }
   .full .month-grid button { border-radius: 10px; }
-  .day-details .play { display: none; }
+  .day-details .play:not(.active) { display: none; }
   .timer-options .segmented button { font-size: 13px; padding-inline: 7px; }
   .timer-controls { gap: 7px; }
   .trade-data.extra,.dashboard .trade-data { display: none; }
@@ -161,7 +165,7 @@
   .calendar-page .full .month-grid small { font-size: 12px; }
   .calendar-page .stack { display: contents; }
   .calendar-page .stack section { order: 3; }
-  .day-details .play { display: inline-flex; }
+  .day-details .play:not(.active) { display: inline-flex; }
   .monthly-summary { grid-template-columns: repeat(4,1fr); }
   .mini .timer-art { width: min(36%,172px); top: 11%; }
   .mini .timer-art .orbit { left: -99%; }
@@ -237,6 +241,9 @@
   .calendar-page .full .month-grid small { font-size: 9px; padding: 0; }
   .full .month-grid button { padding-block: 6px; }
   .day-details .goal { gap: 10px; }
+  .goal.current-goal { gap: 8px; }
+  .goal-percent { font-size: 14px; }
+  .goal-status { font-size: 11px; margin-left: 6px; gap: 5px; }
   .legend { gap: 8px; font-size: 12px; margin-top: 13px; }
   .monthly-summary { grid-template-columns: repeat(2,1fr); }
   .full-timer .timer-face strong { font-size: 47px; }
@@ -284,6 +291,7 @@
   .goal { gap: 7px; }
   .goal-main > span { font-size: 14px; }
   .goal-main small { font-size: 11px; }
+  .current-goal .goal-time { display: none; }
   .goal-list .panel-head { gap: 5px; }
   h2 { font-size: 17px; }
   .timer-options .segmented button { font-size: 12px; padding-inline: 4px; }

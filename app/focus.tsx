@@ -1,38 +1,51 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Clock3, Pause, Pencil, Play, Plus, RotateCcw, Square, Timer } from 'lucide-react';
-import { addDays, clock, dailyGoals, duration, elapsed, focusTotal, formatDate, newId } from '@/lib/planner';
+import { addDays, clock, dailyGoals, duration, elapsed, focusTotal, formatDate, newId, type Timer as FocusTimer } from '@/lib/planner';
 import { useApp } from './store';
 import { Arrows, Empty, FocusBars, Heading, Orbit } from './ui';
+
+export function useFocusTimer(timer: FocusTimer | null) {
+  const { edit, today } = useApp();
+  const [now, setNow] = useState(Date.now);
+  const startedAt = timer?.startedAt;
+  useEffect(() => {
+    if (startedAt == null) return;
+    // Align both displays to the session clock, including after navigation or reload.
+    let timeout: number;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      timeout = window.setTimeout(tick, 1000 - (time - startedAt) % 1000);
+    };
+    tick();
+    return () => window.clearTimeout(timeout);
+  }, [startedAt]);
+
+  function play(session: Pick<FocusTimer, 'title' | 'goalId' | 'duration'>) {
+    const start = Date.now();
+    edit(d => {
+      if (d.timer) {
+        d.timer.elapsed = elapsed(d.timer, start);
+        d.timer.startedAt = d.timer.startedAt === null ? start : null;
+      } else {
+        d.timer = { ...session, date: today, startedAt: start, elapsed: 0 };
+      }
+    });
+  }
+  return { active: startedAt != null, seconds: timer ? elapsed(timer, now) : 0, play };
+}
 
 export function TimerPanel({ compact = false }: { compact?: boolean }) {
   const { data, edit, today, open, go } = useApp();
   const { timer } = data;
-  const [now, setNow] = useState(Date.now);
+  const { active, seconds, play } = useFocusTimer(timer);
   const [minutes, setMinutes] = useState(25);
   const [goalId, setGoal] = useState('');
   const [title, setTitle] = useState('');
   const [custom, setCustom] = useState(false);
   const goals = dailyGoals(data, today);
-  const active = !!timer?.startedAt;
-  useEffect(() => {
-    if (!active) return;
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 300);
-    return () => clearInterval(interval);
-  }, [active]);
-  const seconds = timer ? elapsed(timer, now) : 0;
-  function play() {
-    const start = Date.now();
-    setNow(start);
-    edit(d => {
-      if (d.timer) {
-        d.timer.elapsed = elapsed(d.timer, start);
-        d.timer.startedAt = d.timer.startedAt ? null : start;
-      } else {
-        d.timer = { date: today, title: goals.find(g => g.id === goalId)?.title || title.trim() || 'Focus session',
-          goalId, startedAt: start, duration: minutes * 60, elapsed: 0 };
-      }
-    });
+  function toggle() {
+    play({ title: goals.find(g => g.id === goalId)?.title || title.trim() || 'Focus session', goalId, duration: minutes * 60 });
   }
   function stop() {
     if (!timer) return;
@@ -58,7 +71,7 @@ export function TimerPanel({ compact = false }: { compact?: boolean }) {
       {!goalId && <input aria-label="Session name" placeholder="Session name (optional)" value={title} maxLength={120} onChange={e => setTitle(e.target.value)}/>}
     </div>}
     <div className="timer-controls">
-      <button className="primary" onClick={play} disabled={!timer && custom && (minutes < 1 || minutes > 1440 || !Number.isInteger(minutes))}>
+      <button className="primary" onClick={toggle} disabled={!timer && custom && (minutes < 1 || minutes > 1440 || !Number.isInteger(minutes))}>
         {active ? <Pause size={15} fill="currentColor"/> : <Play size={15} fill="currentColor"/>}
         {active ? 'Pause' : timer ? 'Resume' : 'Start focus'}
       </button>

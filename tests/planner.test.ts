@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDays, blankPlanner, changeGoal, dailyGoals, duration, elapsed, isScheduled, localDay,
+  addDays, blankPlanner, changeGoal, currentGoal, dailyGoals, duration, elapsed, isScheduled, localDay,
   periodStats, moveMonth, progress, startWeek, streak, toggleGoal, tradeStats, type Goal, type Trade,
 } from '../lib/planner.ts';
 
@@ -16,6 +16,33 @@ test('date boundaries are stable in different time zones and over leap years', (
   assert.equal(addDays('2024-02-28', 1), '2024-02-29');
   assert.equal(moveMonth('2026-12-31', 1), '2027-01-01');
   assert.equal(startWeek('2027-01-03'), '2026-12-28');
+});
+test('Tehran schedule includes the start, excludes the end, and skips untimed or completed goals', () => {
+  const goal = { ...base, done: [] };
+  const at = (time: string) => new Date(`${date}T${time}Z`);
+  assert.equal(currentGoal([goal], at('09:59:59')), null);
+  assert.deepEqual(currentGoal([goal], at('10:00:00')), { goal, date, elapsed: 0 });
+  assert.equal(currentGoal([goal], at('10:15:00'))?.elapsed, 900);
+  assert.equal(currentGoal([goal], at('10:25:00')), null);
+  assert.equal(currentGoal([base, { ...goal, time: '' }], at('10:15:00')), null);
+});
+test('the latest unfinished start wins during an overlap and the earlier goal can resume', () => {
+  const early = { ...base, done: [] };
+  const late = { ...early, id: 'late', time: '13:40', minutes: 5 };
+  const now = new Date(`${date}T10:12:00Z`);
+  assert.deepEqual(currentGoal([late, early], now), { goal: late, date, elapsed: 120 });
+  assert.equal(currentGoal([early, toggleGoal(late, date)], now)?.goal, early);
+  assert.equal(currentGoal([late, early], new Date(`${date}T10:15:00Z`))?.goal, early);
+});
+test('overnight goals use their Tehran start date and respect recurring exceptions', () => {
+  const night: Goal = { ...base, done: [], time: '23:50', minutes: 30, repeat: 'Weekly' };
+  const now = new Date('2027-01-01T20:35:00Z'); // Saturday, Jan 2, 00:05 in Tehran
+  assert.deepEqual(currentGoal([night], now), { goal: night, date: '2027-01-01', elapsed: 900 });
+  assert.equal(currentGoal([{ ...night, skipped: ['2027-01-01'] }], now), null);
+  assert.equal(currentGoal([{ ...night, until: '2026-12-31' }], now), null);
+  assert.equal(currentGoal([night], new Date('2027-01-01T20:50:00Z')), null);
+  const morning: Goal = { ...night, date: '2027-01-02', time: '00:00', repeat: 'Once' };
+  assert.deepEqual(currentGoal([night, morning], now), { goal: morning, date: '2027-01-02', elapsed: 300 });
 });
 test('weekly and daily repeats have independent completion records', () => {
   const weekly = { ...base, repeat: 'Weekly' as const };

@@ -44,7 +44,7 @@ function GoalForm({ goal, date }: Details<'goal'>) {
     <h2>{goal ? 'Edit goal' : 'Add goal'}</h2>
     <label>Goal name<input name="title" placeholder="What do you want to accomplish?" defaultValue={goal?.title} maxLength={120} pattern=".*\S.*" required/></label>
     {series && <label>Apply changes to<select value={following ? 'future' : 'once'} onChange={e => setFollowing(e.target.value === 'future')}><option value="once">This day only</option><option value="future">This and future occurrences</option></select></label>}
-    <div className="pair"><DateInput date={date} readOnly={series}/><label>Start time<input type="time" name="time" defaultValue={goal?.time}/></label></div>
+    <div className="pair"><DateInput date={date} readOnly={series}/><label>Start time (Tehran)<input type="time" name="time" defaultValue={goal?.time}/></label></div>
     <div className="pair"><label>Duration (minutes)<input type="number" min={1} max={1440} name="minutes" defaultValue={goal?.minutes ?? 30} required/></label>
       <label>Repeat<select key={String(following)} name="repeat" disabled={series && !following} defaultValue={series && !following ? 'Once' : goal?.repeat ?? 'Once'}>{['Once','Daily','Weekly'].map(key => <option key={key}>{key}</option>)}</select></label>
     </div>

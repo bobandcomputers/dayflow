@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ArrowRight, ArrowUpRight, CalendarDays, ChartNoAxesCombined, Check, Clock3, Ellipsis, ListFilter, NotebookPen, Pause, Pencil, Play, Plus, Repeat2, Target, Timer, Trash2 } from 'lucide-react';
-import { addDays, changeGoal, dailyGoals, duration, focusTotal, formatDate, formatTime, money, progress, toggleGoal, tradeStats, type Goal } from '@/lib/planner';
+import { addDays, changeGoal, currentGoal, dailyGoals, duration, focusTotal, formatDate, formatTime, money, progress, toggleGoal, tradeStats, type Goal } from '@/lib/planner';
 import { useApp } from './store';
 import { AddNew, Empty, FocusBars, Glints, Heading, LineChart, Menu, Orbit, StatLabel } from './ui';
 import { MonthGrid } from './calendar';
-import { TimerPanel } from './focus';
+import { TimerPanel, useFocusTimer } from './focus';
 import { TradeList } from './trades';
 
 function Summary() {
@@ -42,32 +42,67 @@ function Summary() {
   </div>;
 }
 
-function GoalRow({ goal, date }: { goal: Goal; date: string }) {
+function useCurrentGoal(goals: Goal[]) {
+  const [current, setCurrent] = useState(() => currentGoal(goals));
+  useEffect(() => {
+    let timeout: number;
+    function refresh() {
+      window.clearTimeout(timeout);
+      if (document.hidden) return;
+      const now = new Date();
+      setCurrent(currentGoal(goals, now));
+      timeout = window.setTimeout(refresh, 1000 - now.getMilliseconds());
+    }
+    refresh();
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [goals]);
+  return current;
+}
+
+function GoalRow({ goal, date, scheduledSeconds }: { goal: Goal; date: string; scheduledSeconds?: number }) {
   const { data, edit, open, go, today } = useApp();
   const done = goal.done.includes(date);
-  const active = data.timer?.goalId === goal.id && data.timer.date === date;
+  const timer = data.timer?.goalId === goal.id && data.timer.date === date ? data.timer : null;
+  const { active, seconds, play } = useFocusTimer(timer);
+  const current = scheduledSeconds !== undefined;
+  const planned = goal.minutes * 60;
+  const percent = current ? scheduledSeconds * 100 / planned : 0;
+  const status = current ? 'Now' : timer && (active ? 'In focus' : 'Paused');
+  const time = current ? `${duration(scheduledSeconds)} of ${duration(planned)}`
+    : timer ? `${duration(seconds)} of ${duration(timer.duration || planned)}` : duration(planned);
+  const timerLabel = timer ? `${active ? 'Pause' : 'Resume'} timer for ${goal.title}`
+    : data.timer ? 'View current focus session' : `Start timer for ${goal.title}`;
   function toggle() {
     edit(d => { d.goals = d.goals.map(g => g.id === goal.id ? toggleGoal(g, date) : g); });
   }
-  function start() {
-    if (!data.timer) edit(d => {
-      d.timer = { date: today, title: goal.title, goalId: goal.id, duration: goal.minutes * 60, startedAt: Date.now(), elapsed: 0 };
-    });
-    go('focus');
+  function toggleTimer() {
+    if (data.timer && !timer) return go('focus');
+    play({ title: goal.title, goalId: goal.id, duration: goal.minutes * 60 });
   }
   function remove(following: boolean) {
     open({ kind: 'confirm', title: 'Delete goal?', label: 'Delete goal', text: following ? `Remove “${goal.title}” and all future occurrences?` : `Remove “${goal.title}” from ${formatDate(date)}?`,
       onConfirm: () => edit(d => { d.goals = changeGoal(d.goals, goal, date, null, following); }, 'Goal deleted') });
   }
   const editGoal = () => open({ kind: 'goal', date, goal });
-  return <div className={`goal row${done ? ' done' : ''}`}>
+  const rowClass = ['goal row', done && 'done', current && 'current-goal'].filter(Boolean).join(' ');
+  return <div className={rowClass}>
+    {current && <div className="goal-progress" role="progressbar" aria-label={`Scheduled time for ${goal.title}`}
+      aria-valuenow={Math.floor(percent)} aria-valuetext={time} style={{ '--elapsed': `${percent}%` } as CSSProperties}/>}
     <button className="check" role="checkbox" aria-checked={done} aria-label={goal.title} onClick={toggle}>{done && <Check size={15} strokeWidth={3}/>}</button>
     <button className="goal-main" onClick={editGoal} title={`${goal.priority} priority`}>
-      <span>{goal.title}</span>
-      <small><Clock3 size={13}/>{formatTime(goal.time)}<b>·</b>{duration(goal.minutes * 60)} {goal.repeat !== 'Once' && <Repeat2 size={13}/>}</small>
+      <span><span className="goal-title">{goal.title}</span>{status && <span className="goal-status">{status}</span>}</span>
+      <small><Clock3 size={13}/>{current && date !== today && <span>{formatDate(date)}</span>}<span className="goal-time">{formatTime(goal.time)}<b>·</b></span><span>{time}</span>{goal.repeat !== 'Once' && <Repeat2 size={13}/>}</small>
     </button>
-    <span className={'tag ' + goal.category.toLowerCase()}>{goal.category}</span>
-    {date === today && <button className={'play' + (active ? ' active' : '')} onClick={start} title={data.timer ? 'View current focus session' : `Start timer for ${goal.title}`} aria-label={data.timer ? 'View current focus session' : `Start timer for ${goal.title}`}>{active && data.timer?.startedAt ? <Pause size={13} fill="currentColor"/> : <Play size={13} fill="currentColor"/>}</button>}
+    {current ? <strong className="goal-percent">{percent > 0 && percent < 1 ? '<1' : Math.floor(percent)}%</strong> : <span className={'tag ' + goal.category.toLowerCase()}>{goal.category}</span>}
+    {(date === today || timer) && <button className={'play' + (timer ? ' active' : '')} onClick={toggleTimer} title={timerLabel} aria-label={timerLabel}>
+      {active ? <Pause size={13} fill="currentColor"/> : <Play size={13} fill="currentColor"/>}
+    </button>}
     <Menu label={`More options for ${goal.title}`} className="more" trigger={<Ellipsis size={19}/>}>
       <button onClick={editGoal}><Pencil/>Edit goal</button>
       <button className="danger" onClick={() => remove(false)}><Trash2/>{goal.repeat === 'Once' ? 'Delete goal' : 'Delete this day'}</button>
@@ -79,7 +114,10 @@ function GoalRow({ goal, date }: { goal: Goal; date: string }) {
 export function GoalList({ date, compact = false }: { date: string; compact?: boolean }) {
   const { data, open } = useApp();
   const [filter, setFilter] = useState('All goals');
-  const goals = dailyGoals(data, date);
+  const current = useCurrentGoal(data.goals);
+  const goals = useMemo(() => dailyGoals(data, date), [data, date]);
+  // Keep the active occurrence visible on Today across midnight or a profile time zone change.
+  const carry = !compact && current && current.date !== date && filter !== 'Completed' ? current : null;
   const shown = goals.filter(g => filter === 'All goals' || (filter === 'Completed' ? g.done.includes(date) : !g.done.includes(date)));
   const add = () => open({ kind: 'goal', date });
   return <div className={'goal-list' + (compact ? ' compact' : ' card panel')}>
@@ -92,8 +130,10 @@ export function GoalList({ date, compact = false }: { date: string; compact?: bo
       </div>
     </div>
     <div className="rows">
-      {shown.map(g => <GoalRow key={g.id} goal={g} date={date}/>)}
-      {!goals.length ? <Empty><Target/>No goals planned for this day.<button className="text-link" onClick={add}>Add your first goal <ArrowRight size={16}/></button></Empty> : !shown.length && <Empty>No goals match your filter.<button className="text-link" onClick={() => setFilter('All goals')}>Show all goals</button></Empty>}
+      {carry && <GoalRow goal={carry.goal} date={carry.date} scheduledSeconds={carry.elapsed}/>}
+      {shown.map(g => <GoalRow key={g.id} goal={g} date={date}
+        scheduledSeconds={current?.date === date && current.goal === g ? current.elapsed : undefined}/>)}
+      {!carry && (!goals.length ? <Empty><Target/>No goals planned for this day.<button className="text-link" onClick={add}>Add your first goal <ArrowRight size={16}/></button></Empty> : !shown.length && <Empty>No goals match your filter.<button className="text-link" onClick={() => setFilter('All goals')}>Show all goals</button></Empty>)}
     </div>
   </div>;
 }

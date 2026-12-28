@@ -94,6 +94,7 @@ test('countdown survives reload, can pause and resume, and logs once', async ({ 
   await page.clock.install();
   await page.goto('/');
   await button(page, 'Start timer for Read 20 pages').click();
+  await openPage(page, 'Focus');
   await expect(button(page, 'Pause')).toBeVisible();
   await page.clock.fastForward('00:15');
   await button(page, 'Pause').click();
@@ -112,6 +113,67 @@ test('countdown survives reload, can pause and resume, and logs once', async ({ 
   await modal(page).getByLabel('Duration').fill('45');
   await submit(page).click();
   await expect(page.locator('.time-stat')).toContainText('5h');
+});
+
+test('the inline bar follows Tehran time independently of the focus timer', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-28T12:29:40Z') });
+  await page.clock.pauseAt(new Date('2026-12-28T12:29:50Z'));
+  await page.goto('/');
+  const bar = page.getByRole('progressbar', { name: 'Scheduled time for Read 20 pages' });
+  const row = page.locator('.goal').filter({ hasText: 'Read 20 pages' });
+  await expect(row).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await page.clock.fastForward('00:10'); // 16:00 in Tehran
+  await expect(row).toContainText('Now');
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+  await page.clock.fastForward('00:10');
+  await expect(row).toContainText('<1%');
+  await page.clock.fastForward('17:50');
+  await expect(bar).toHaveAttribute('aria-valuenow', '60');
+  await expect(row).toContainText('18m of 30m');
+  await expect(row).toContainText('60%');
+  await expect(button(page, 'Start focus')).toBeVisible();
+  await expect(page.locator('.time-stat')).toContainText('3h 45m');
+  await page.reload();
+  await expect(bar).toHaveAttribute('aria-valuenow', '60');
+  await row.getByRole('checkbox').click();
+  await expect(bar).toHaveCount(0);
+  await row.getByRole('checkbox').click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '60');
+  await button(page, 'Start timer for Read 20 pages').click();
+  await button(page, 'Pause timer for Read 20 pages').click();
+  await page.clock.fastForward('03:00');
+  await expect(bar).toHaveAttribute('aria-valuenow', '70');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPage(page, 'Calendar');
+  await expect(bar).toHaveAttribute('aria-valuenow', '70');
+  await button(page, 'Next day').click();
+  await expect(bar).toHaveCount(0);
+  await button(page, 'Previous day').click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '70');
+  await page.clock.fastForward('09:00');
+  await expect(bar).toHaveCount(0);
+  await expect(button(page, 'Resume timer for Read 20 pages')).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Read 20 pages' })).not.toBeChecked();
+  await expect(page.locator('.session').filter({ hasText: 'Read 20 pages' })).toHaveCount(0);
+});
+
+test('Today shows a Tehran goal across midnight in a different device time zone', async ({ browser }) => {
+  const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' });
+  await page.clock.install({ time: new Date('2026-12-28T20:34:50Z') });
+  await page.clock.pauseAt(new Date('2026-12-28T20:35:00Z'));
+  await page.goto('/');
+  await button(page, 'Add goal').click();
+  await modal(page).getByLabel('Goal name').fill('Midnight review');
+  await modal(page).getByLabel('Date').fill('2026-12-29');
+  await modal(page).getByLabel('Start time').fill('00:00');
+  await submit(page).click();
+  const bar = page.getByRole('progressbar', { name: 'Scheduled time for Midnight review' });
+  await expect(bar).toHaveAttribute('aria-valuetext', '5m of 30m');
+  await expect(page.locator('.current-goal')).toContainText('Dec 29');
+  await page.clock.fastForward('25:00');
+  await expect(bar).toHaveCount(0);
+  await page.close();
 });
 
 test('trade entry, search, edit and delete update the daily journal on a phone', async ({ page }) => {
